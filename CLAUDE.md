@@ -1,54 +1,47 @@
 # tweet-bot
 
-Daily AI-generated geopolitical/macro Twitter thread poster. Runs twice a day (12 PM and 8 PM IST) via Windows Task Scheduler.
+AI-generated geopolitical/macro Twitter thread poster. Two Claude routines post automatically at 12:00 PM and 8:00 PM IST every day via Anthropic's cloud (no local process needed).
 
-## What it does
+## Architecture
 
-1. Pulls RSS headlines from Reuters Business, Reuters World, FT, MarketWatch (past 24h)
-2. Sends headlines to Claude Opus via Anthropic API with a strict ghostwriter system prompt
-3. Parses the generated 3-4 tweet thread and posts as a reply chain on X via Tweepy
+Each routine runs fully in the cloud:
+1. WebSearch — pulls today's top geopolitical and macro market headlines
+2. Claude generates a 3-4 tweet thread (Asymmetry Rule: one non-obvious second-order effect retail is missing)
+3. Bash runs inline Python (stdlib only, OAuth 1.0a) to post the reply chain to X
+
+Credentials are embedded in the routine prompt (stored privately on Anthropic's cloud, not in this repo).
 
 ## Key files
 
 | File | Role |
 |---|---|
-| `tweet_bot.py` | Single entry point: fetch → generate → post |
-| `requirements.txt` | Python deps |
-| `.env` | Secrets (gitignored) — copy from `.env.example` |
-| `setup_scheduler.ps1` | Registers Windows Task Scheduler jobs (run once as admin) |
+| `post_to_x.py` | Local test helper — post a single tweet or thread from CLI |
+| `.env` | Local credentials (gitignored) — for manual testing only |
+| `.env.example` | Credential template |
 
-## Setup
+## Routines (managed at claude.ai/code/routines)
 
-```powershell
-pip install -r requirements.txt
-cp .env.example .env   # then fill in credentials
-```
+| Name | Schedule | ID |
+|---|---|---|
+| tweet-bot-noon | Daily 12:00 PM IST (06:30 UTC) | trig_01RkhW1oDvX2vZy1eTWBqU4C |
+| tweet-bot-evening | Daily 8:00 PM IST (14:30 UTC) | trig_01R8f7K9zPEeeJtUoQJr6E8Q |
 
-### X API credentials
-1. Go to developer.x.com — create a project and app
-2. Set app permissions to "Read and Write"
-3. Generate: API Key, API Key Secret, Access Token, Access Token Secret
-4. Paste into `.env`
-
-### Schedule
+## Local test (manual posting)
 
 ```powershell
-# Run once as Administrator
-.\setup_scheduler.ps1
+# Install deps (one-time)
+pip install python-dotenv
+
+# Dry test — print OAuth header without posting
+python post_to_x.py "test tweet text"
 ```
 
-Posts at 12:00 PM and 8:00 PM IST daily.
+The `post_to_x.py` helper reads credentials from `.env`. No Anthropic API key needed — content generation is handled by the Claude routine in the cloud.
 
-## Commands
+## Content style (enforced by routine prompt)
 
-```powershell
-python tweet_bot.py --dry-run   # generate + print, skip posting
-python tweet_bot.py             # full run: generate + post to X
-```
-
-## Content style (enforced by system prompt)
-
-- Hook-first: data point or contrast, never fluff
-- Asymmetry Rule: one theme with a non-obvious second-order market effect
-- No hype words, no emojis, no generic hashtags, clinical tone
-- 3-4 tweets, each under 280 characters
+- Hook first: data point or contrast, never fluff
+- Asymmetry Rule: one theme with a non-obvious second-order market effect retail is missing
+- No hype words, no emojis, no generic hashtags
+- Clinical, authoritative, punchy — let data tell the story
+- 3-4 tweets, each under 270 characters
